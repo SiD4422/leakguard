@@ -1,27 +1,31 @@
 @import "tailwindcss";
 
-body {
-  @apply bg-slate-50 text-slate-900 antialiased;
+@layer base {
+  body {
+    @apply bg-slate-50 text-slate-900 antialiased;
+  }
+
+  input[type="text"],
+  input[type="number"],
+  input:not([type]),
+  select,
+  textarea {
+    @apply rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-2xs transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 focus:outline-none;
+  }
 }
 
-input[type="text"],
-input[type="number"],
-input:not([type]),
-select,
-textarea {
-  @apply rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-2xs transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 focus:outline-none;
-}
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 shadow-2xs transition hover:bg-slate-50 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45;
+  }
 
-.btn {
-  @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 shadow-2xs transition hover:bg-slate-50 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45;
-}
+  .go {
+    @apply border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800 hover:border-emerald-800;
+  }
 
-.go {
-  @apply border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800 hover:border-emerald-800;
-}
-
-.card {
-  @apply rounded-xl border border-slate-200 bg-white shadow-xs;
+  .card {
+    @apply rounded-xl border border-slate-200 bg-white shadow-xs;
+  }
 }
 
 @media print {

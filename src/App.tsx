@@ -407,7 +407,7 @@ function Pricing({ onSelectPlan }: { onSelectPlan: (plan: PlanId) => void }) {
       </div>
 
       {/* Honest Illustrative Leakage Estimator */}
-      <div className="card grid gap-5 bg-slate-900 p-5 text-white lg:grid-cols-12 lg:items-center">
+      <div className="grid gap-5 rounded-xl border border-slate-800 bg-slate-900 p-5 text-white shadow-xs lg:grid-cols-12 lg:items-center">
         <div className="space-y-3 lg:col-span-7">
           <p className="text-xs font-bold uppercase tracking-wide text-emerald-400">
             Monthly Leakage &amp; Net-Keep Estimator
