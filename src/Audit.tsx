@@ -748,7 +748,7 @@ function Results({
   const claimableIssues = r.issues.filter(x => x.status !== 'Window expired');
   const claimablePaise = sumPaiseBy(s => s !== 'Window expired');
   const urgentPaise = sumPaiseBy(s => s === 'Urgent');
-  const netAfterFeePaise = claimablePaise - Math.round(claimablePaise * 0.2);
+  const netAfterFeePaise = claimablePaise - Math.round(claimablePaise * 0.15);
 
   const kpis = [
     [mode === 'qc' ? 'POs scanned' : 'Orders scanned', r.scanned.toLocaleString('en-IN'), 'text-slate-900'],
@@ -836,8 +836,8 @@ function Results({
             </div>
             <p className="text-xs text-emerald-900">
               {isDemo
-                ? 'Upload your own sheets above for exact numbers — or book a Done-For-You audit (₹0 upfront · pay 20% only on credited recoveries).'
-                : `Estimated Done-For-You split: ~${inr(netAfterFeePaise)} kept by you (20% fee only on credited payouts · ₹0 upfront).`}
+                ? 'Upload your own sheets above for exact numbers — or book a Done-For-You audit (₹0 upfront · pay 15% only on credited recoveries).'
+                : `Estimated Done-For-You split: ~${inr(netAfterFeePaise)} kept by you (15% launch fee only on credited payouts · ₹0 upfront).`}
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap gap-2">

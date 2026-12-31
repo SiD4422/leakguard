@@ -4,12 +4,13 @@ import { MODES, type Mode } from './engine';
 
 const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
 
-type PlanId = 'recovery-20' | 'batch-4999' | 'weekly-9999' | 'demo-15';
+type PlanId = 'recovery-15' | 'batch-2499' | 'weekly-4999' | 'agency-9999' | 'demo-15';
 
 const PLANS: { id: PlanId; label: string; short: string }[] = [
-  { id: 'recovery-20', label: 'Done-For-You Claim Recovery (₹0 upfront · 20% of credits won)', short: '20% Success Fee (₹0 upfront)' },
-  { id: 'weekly-9999', label: 'Weekly Quick-Commerce & Agency Desk (₹9,999/mo · up to 5 stores)', short: 'Weekly Desk (₹9,999/mo)' },
-  { id: 'batch-4999', label: 'Fixed-Fee 90-Day Batch Audit & Ticket Packet (₹4,999 flat)', short: 'Fixed 90-Day Audit (₹4,999)' },
+  { id: 'recovery-15', label: 'Done-For-You Claim Recovery (₹0 upfront · 15% launch fee on credits won)', short: '15% Success Fee (₹0 upfront)' },
+  { id: 'weekly-4999', label: 'Weekly Managed Desk — Single Brand (₹4,999/mo · Amazon/Flipkart/Blinkit/Zepto)', short: 'Weekly Brand Desk (₹4,999/mo)' },
+  { id: 'batch-2499', label: 'Fixed-Fee 90-Day Batch Audit & Ticket Packet (₹2,499 flat)', short: 'Fixed 90-Day Audit (₹2,499)' },
+  { id: 'agency-9999', label: 'Agency / CA Multi-Store Desk (₹9,999/mo · up to 5 stores)', short: 'Agency 5-Store Desk (₹9,999/mo)' },
   { id: 'demo-15', label: 'Free 15-Min Live Screen-Share Audit (test 1 settlement file)', short: 'Free 15-Min Check' },
 ];
 
@@ -45,7 +46,7 @@ const EXPORT_GUIDE: Record<GuidePlatform, { label: string; steps: [string, strin
 export default function App() {
   const [tab, setTab] = useState<Mode>('lost');
   const [guideTab, setGuideTab] = useState<GuidePlatform>('amazon');
-  const [selectedPlan, setSelectedPlan] = useState<PlanId>('recovery-20');
+  const [selectedPlan, setSelectedPlan] = useState<PlanId>('recovery-15');
   const [auditSummary, setAuditSummary] = useState<AuditLeadSummary | null>(null);
 
   const choosePlan = (plan: PlanId, summary?: AuditLeadSummary) => {
@@ -275,7 +276,7 @@ export default function App() {
 
           {(Object.keys(MODES) as Mode[]).map(m => (
             <div key={m} hidden={m !== tab}>
-              <Audit mode={m} onRequestRecovery={summary => choosePlan('recovery-20', summary)} />
+              <Audit mode={m} onRequestRecovery={summary => choosePlan('recovery-15', summary)} />
             </div>
           ))}
         </section>
@@ -299,7 +300,7 @@ export default function App() {
 const FAQS: [string, string][] = [
   [
     'Do I pay upfront, or share Seller Central passwords?',
-    'No. On the 20% recovery plan you pay ₹0 upfront and pay only after claims are approved and credited back. All audits run on exported CSV/Excel files or live screen-share — we never ask for marketplace login credentials.',
+    'No. On the 15% launch recovery plan you pay ₹0 upfront and pay only after claims are approved and credited back. All audits run on exported CSV/Excel files or live screen-share — we never ask for marketplace login credentials.',
   ],
   [
     'Do you upload or store my financial spreadsheets?',
@@ -322,12 +323,13 @@ function Pricing({ onSelectPlan }: { onSelectPlan: (plan: PlanId) => void }) {
   const gmv = monthlyOrders * aov;
   const lowLeak = Math.round(gmv * 0.005);
   const highLeak = Math.round(gmv * 0.012);
-  const lowKeep = Math.round(lowLeak * 0.8);
-  const highKeep = Math.round(highLeak * 0.8);
+  const lowKeep = Math.round(lowLeak * 0.85);
+  const highKeep = Math.round(highLeak * 0.85);
 
   return (
     <section id="pricing" className="mt-12 space-y-6 print:hidden">
       <div className="space-y-1">
+        <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">Introductory India Launch Pricing</p>
         <h2 className="text-2xl font-bold text-slate-950">Simple pricing — pay only when real money comes back</h2>
         <p className="text-sm text-slate-600">
           Keep the client-side browser auditor free forever, or let us audit every export, prep exact ticket packets,
@@ -368,7 +370,7 @@ function Pricing({ onSelectPlan }: { onSelectPlan: (plan: PlanId) => void }) {
                 ₹0 <span className="text-base font-semibold text-slate-600">upfront</span>
               </p>
               <p className="text-xs font-medium text-emerald-800">
-                20% success fee only on payouts credited · or ₹4,999 flat 90-day batch
+                15% launch fee only on payouts credited · or ₹2,499 flat 90-day batch
               </p>
             </div>
             <ul className="list-disc space-y-1.5 pl-4 text-xs text-slate-700">
@@ -378,7 +380,7 @@ function Pricing({ onSelectPlan }: { onSelectPlan: (plan: PlanId) => void }) {
               <li>Zero charge if zero recoverable discrepancies exist</li>
             </ul>
           </div>
-          <button type="button" className="btn go mt-5 w-full" onClick={() => onSelectPlan('recovery-20')}>
+          <button type="button" className="btn go mt-5 w-full" onClick={() => onSelectPlan('recovery-15')}>
             Start ₹0-upfront recovery
           </button>
         </div>
@@ -386,21 +388,21 @@ function Pricing({ onSelectPlan }: { onSelectPlan: (plan: PlanId) => void }) {
         <div className="card flex flex-col justify-between p-5">
           <div className="space-y-3">
             <div>
-              <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Quick-Commerce &amp; Agencies</p>
+              <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Single Brand · Agencies Too</p>
               <h3 className="mt-1 text-lg font-bold text-slate-900">Weekly Managed Desk</h3>
               <p className="mt-2 text-3xl font-extrabold text-slate-950">
-                ₹9,999 <span className="text-base font-semibold text-slate-600">/ month</span>
+                ₹4,999 <span className="text-base font-semibold text-slate-600">/ month</span>
               </p>
-              <p className="text-xs text-slate-500">Blinkit/Zepto brands or up to 5 agency stores</p>
+              <p className="text-xs text-slate-500">1 brand across channels (Agencies up to 5 stores: ₹9,999/mo)</p>
             </div>
             <ul className="list-disc space-y-1.5 pl-4 text-xs text-slate-700">
               <li>Weekly PO vs. GRN, debit-note &amp; weight-slab reconciliation</li>
               <li>Catch claims before 14d / 15d / 30d marketplace deadlines expire</li>
-              <li>Multi-brand workstation support for e-commerce CAs &amp; agencies</li>
+              <li>Multi-brand workstation pack available for CAs &amp; agencies</li>
               <li>Priority WhatsApp ticket desk + monthly recovery ledger</li>
             </ul>
           </div>
-          <button type="button" className="btn mt-5 w-full" onClick={() => onSelectPlan('weekly-9999')}>
+          <button type="button" className="btn mt-5 w-full" onClick={() => onSelectPlan('weekly-4999')}>
             Book weekly audit desk
           </button>
         </div>
@@ -458,7 +460,7 @@ function Pricing({ onSelectPlan }: { onSelectPlan: (plan: PlanId) => void }) {
             </p>
           </div>
           <div>
-            <p className="text-[11px] text-slate-400">You keep (80% after fee)</p>
+            <p className="text-[11px] text-slate-400">You keep (85% after fee)</p>
             <p className="mt-1 text-base font-bold text-emerald-400">
               ₹{lowKeep.toLocaleString('en-IN')} – ₹{highKeep.toLocaleString('en-IN')}
             </p>
