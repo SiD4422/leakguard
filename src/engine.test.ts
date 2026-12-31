@@ -3,6 +3,7 @@ import {
   DEFAULT_SETTINGS,
   audit,
   buildClaimTemplate,
+  buildSingleTicket,
   demo,
   missing,
   num,
@@ -246,6 +247,26 @@ describe('exports, header matching, and demo sanity', () => {
     );
     expect(draft).toContain('ORD-99');
     expect(draft).toContain('500.00');
+
+    const single = buildSingleTicket(
+      {
+        id: 'PO-4410',
+        sku: 'SKU-QC',
+        type: 'GRN shortage',
+        expected: 120000,
+        actual: 80000,
+        loss: 40000,
+        elapsed: 12,
+        daysLeft: 18,
+        status: 'Claimable',
+        reason: '4 units short in GRN.',
+      },
+      'qc',
+    );
+    expect(single).toContain('PO-4410');
+    expect(single).toContain('400.00');
+    expect(single).toContain('18d left in default window');
+    expect(single).toContain('signed dark-store/warehouse POD');
   });
 
   it('does not turn a wide file into long format when only Transaction Type + Refund Amount exist', () => {

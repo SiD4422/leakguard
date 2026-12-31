@@ -1,8 +1,17 @@
 import { useState, type FormEvent } from 'react';
-import Audit from './Audit';
+import Audit, { type AuditLeadSummary } from './Audit';
 import { MODES, type Mode } from './engine';
 
 const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+
+type PlanId = 'recovery-20' | 'batch-4999' | 'weekly-9999' | 'demo-15';
+
+const PLANS: { id: PlanId; label: string; short: string }[] = [
+  { id: 'recovery-20', label: 'Done-For-You Claim Recovery (₹0 upfront · 20% of credits won)', short: '20% Success Fee (₹0 upfront)' },
+  { id: 'weekly-9999', label: 'Weekly Quick-Commerce & Agency Desk (₹9,999/mo · up to 5 stores)', short: 'Weekly Desk (₹9,999/mo)' },
+  { id: 'batch-4999', label: 'Fixed-Fee 90-Day Batch Audit & Ticket Packet (₹4,999 flat)', short: 'Fixed 90-Day Audit (₹4,999)' },
+  { id: 'demo-15', label: 'Free 15-Min Live Screen-Share Audit (test 1 settlement file)', short: 'Free 15-Min Check' },
+];
 
 type GuidePlatform = 'amazon' | 'flipkart' | 'qc';
 
@@ -36,6 +45,14 @@ const EXPORT_GUIDE: Record<GuidePlatform, { label: string; steps: [string, strin
 export default function App() {
   const [tab, setTab] = useState<Mode>('lost');
   const [guideTab, setGuideTab] = useState<GuidePlatform>('amazon');
+  const [selectedPlan, setSelectedPlan] = useState<PlanId>('recovery-20');
+  const [auditSummary, setAuditSummary] = useState<AuditLeadSummary | null>(null);
+
+  const choosePlan = (plan: PlanId, summary?: AuditLeadSummary) => {
+    setSelectedPlan(plan);
+    if (summary) setAuditSummary(summary);
+    jump('lead');
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -65,6 +82,13 @@ export default function App() {
               onClick={() => jump('scope')}
             >
               What it catches
+            </button>
+            <button
+              type="button"
+              className="hidden whitespace-nowrap px-2.5 py-1.5 font-medium text-slate-600 hover:text-slate-900 cursor-pointer md:inline-block"
+              onClick={() => jump('pricing')}
+            >
+              Pricing
             </button>
             <button
               type="button"
@@ -108,8 +132,8 @@ export default function App() {
               <button type="button" className="btn go px-5 py-2.5" onClick={() => jump('tool')}>
                 Run free browser audit
               </button>
-              <button type="button" className="btn px-5 py-2.5" onClick={() => jump('lead')}>
-                Request free 90-day manual audit
+              <button type="button" className="btn px-5 py-2.5" onClick={() => jump('pricing')}>
+                ₹0-upfront recovery plans
               </button>
             </div>
           </div>
@@ -251,12 +275,18 @@ export default function App() {
 
           {(Object.keys(MODES) as Mode[]).map(m => (
             <div key={m} hidden={m !== tab}>
-              <Audit mode={m} />
+              <Audit mode={m} onRequestRecovery={summary => choosePlan('recovery-20', summary)} />
             </div>
           ))}
         </section>
 
-        <Lead />
+        <Pricing onSelectPlan={plan => choosePlan(plan)} />
+
+        <Lead
+          selectedPlan={selectedPlan}
+          onChangePlan={setSelectedPlan}
+          auditSummary={auditSummary}
+        />
 
         <Faq />
       </main>
@@ -268,6 +298,10 @@ export default function App() {
 
 const FAQS: [string, string][] = [
   [
+    'Do I pay upfront, or share Seller Central passwords?',
+    'No. On the 20% recovery plan you pay ₹0 upfront and pay only after claims are approved and credited back. All audits run on exported CSV/Excel files or live screen-share — we never ask for marketplace login credentials.',
+  ],
+  [
     'Do you upload or store my financial spreadsheets?',
     'No. CSV and Excel parsing plus all payout math run inside your browser Web Worker. Production builds enforce a Content-Security-Policy blocking outbound uploads to external servers (only the optional lead form submits to Formspree if configured).',
   ],
@@ -277,15 +311,169 @@ const FAQS: [string, string][] = [
   ],
   [
     'How do I file claims after exporting the LeakGuard CSV?',
-    'Click "Copy claim email draft" or attach the exported CSV inside Flipkart Seller Hub (Payments → SPF / Help Center), Amazon Seller Central (Manage SAFE-T Claims / Seller Support), or your quick-commerce reconciliation portal.',
+    'Click "Copy ticket" on any row or "Copy claim email draft" and attach the exported CSV inside Flipkart Seller Hub (Payments → SPF / Help Center), Amazon Seller Central (Manage SAFE-T Claims / Seller Support), or your quick-commerce reconciliation portal.',
   ],
 ];
+
+function Pricing({ onSelectPlan }: { onSelectPlan: (plan: PlanId) => void }) {
+  const [monthlyOrders, setMonthlyOrders] = useState(2500);
+  const [aov, setAov] = useState(650);
+
+  const gmv = monthlyOrders * aov;
+  const lowLeak = Math.round(gmv * 0.005);
+  const highLeak = Math.round(gmv * 0.012);
+  const lowKeep = Math.round(lowLeak * 0.8);
+  const highKeep = Math.round(highLeak * 0.8);
+
+  return (
+    <section id="pricing" className="mt-12 space-y-6 print:hidden">
+      <div className="space-y-1">
+        <h2 className="text-2xl font-bold text-slate-950">Simple pricing — pay only when real money comes back</h2>
+        <p className="text-sm text-slate-600">
+          Keep the client-side browser auditor free forever, or let us audit every export, prep exact ticket packets,
+          and chase deadlines before payouts expire.
+        </p>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="card flex flex-col justify-between p-5">
+          <div className="space-y-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wide text-slate-500">DIY Software</p>
+              <h3 className="mt-1 text-lg font-bold text-slate-900">Browser Auditor</h3>
+              <p className="mt-2 text-3xl font-extrabold text-slate-950">₹0</p>
+              <p className="text-xs text-slate-500">Free forever · 100% local in your browser</p>
+            </div>
+            <ul className="list-disc space-y-1.5 pl-4 text-xs text-slate-700">
+              <li>Unlimited CSV / Excel scans (Amazon, Flipkart, Blinkit, Zepto)</li>
+              <li>18% GST fee checks + long-format transaction pivoting</li>
+              <li>Export formula-safe CSV + 1-click Copy ticket per Order / PO</li>
+              <li>Saved browser column presets across payouts</li>
+            </ul>
+          </div>
+          <button type="button" className="btn mt-5 w-full" onClick={() => jump('tool')}>
+            Run free browser audit
+          </button>
+        </div>
+
+        <div className="card relative flex flex-col justify-between border-2 border-emerald-700 p-5 shadow-sm">
+          <span className="absolute -top-3 left-5 rounded-full bg-emerald-700 px-3 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
+            Zero-Risk · Most Popular
+          </span>
+          <div className="space-y-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">Done-For-You Recovery</p>
+              <h3 className="mt-1 text-lg font-bold text-slate-900">Claim Filing &amp; Recovery</h3>
+              <p className="mt-2 text-3xl font-extrabold text-slate-950">
+                ₹0 <span className="text-base font-semibold text-slate-600">upfront</span>
+              </p>
+              <p className="text-xs font-medium text-emerald-800">
+                20% success fee only on payouts credited · or ₹4,999 flat 90-day batch
+              </p>
+            </div>
+            <ul className="list-disc space-y-1.5 pl-4 text-xs text-slate-700">
+              <li>15-min screen-share or raw export batch audit (no Seller Central passwords)</li>
+              <li>We clean messy headers, spot missing GRNs, and verify evidence gaps</li>
+              <li>Ready-to-submit SAFE-T, SPF &amp; PO dispute packets delivered in 24h</li>
+              <li>Zero charge if zero recoverable discrepancies exist</li>
+            </ul>
+          </div>
+          <button type="button" className="btn go mt-5 w-full" onClick={() => onSelectPlan('recovery-20')}>
+            Start ₹0-upfront recovery
+          </button>
+        </div>
+
+        <div className="card flex flex-col justify-between p-5">
+          <div className="space-y-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Quick-Commerce &amp; Agencies</p>
+              <h3 className="mt-1 text-lg font-bold text-slate-900">Weekly Managed Desk</h3>
+              <p className="mt-2 text-3xl font-extrabold text-slate-950">
+                ₹9,999 <span className="text-base font-semibold text-slate-600">/ month</span>
+              </p>
+              <p className="text-xs text-slate-500">Blinkit/Zepto brands or up to 5 agency stores</p>
+            </div>
+            <ul className="list-disc space-y-1.5 pl-4 text-xs text-slate-700">
+              <li>Weekly PO vs. GRN, debit-note &amp; weight-slab reconciliation</li>
+              <li>Catch claims before 14d / 15d / 30d marketplace deadlines expire</li>
+              <li>Multi-brand workstation support for e-commerce CAs &amp; agencies</li>
+              <li>Priority WhatsApp ticket desk + monthly recovery ledger</li>
+            </ul>
+          </div>
+          <button type="button" className="btn mt-5 w-full" onClick={() => onSelectPlan('weekly-9999')}>
+            Book weekly audit desk
+          </button>
+        </div>
+      </div>
+
+      {/* Honest Illustrative Leakage Estimator */}
+      <div className="card grid gap-5 bg-slate-900 p-5 text-white lg:grid-cols-12 lg:items-center">
+        <div className="space-y-3 lg:col-span-7">
+          <p className="text-xs font-bold uppercase tracking-wide text-emerald-400">
+            Monthly Leakage &amp; Net-Keep Estimator
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2 text-xs">
+            <label className="grid gap-1.5">
+              <span className="flex justify-between font-medium text-slate-200">
+                <span>Monthly orders</span>
+                <strong className="tabular-nums text-white">{monthlyOrders.toLocaleString('en-IN')}</strong>
+              </span>
+              <input
+                type="range"
+                min={500}
+                max={20000}
+                step={250}
+                value={monthlyOrders}
+                onChange={e => setMonthlyOrders(+e.target.value)}
+                className="accent-emerald-400"
+              />
+            </label>
+            <label className="grid gap-1.5">
+              <span className="flex justify-between font-medium text-slate-200">
+                <span>Average order value</span>
+                <strong className="tabular-nums text-white">₹{aov.toLocaleString('en-IN')}</strong>
+              </span>
+              <input
+                type="range"
+                min={300}
+                max={2500}
+                step={50}
+                value={aov}
+                onChange={e => setAov(+e.target.value)}
+                className="accent-emerald-400"
+              />
+            </label>
+          </div>
+          <p className="text-[11px] text-slate-400">
+            Illustrative planning range assuming 0.5%–1.2% typical unreimbursed return/overcharge leakage on ₹
+            {gmv.toLocaleString('en-IN')}/mo GMV — upload your own exports above for exact ₹ numbers.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-800/80 p-4 tabular-nums lg:col-span-5">
+          <div>
+            <p className="text-[11px] text-slate-400">Illustrative monthly leakage</p>
+            <p className="mt-1 text-base font-bold text-amber-300">
+              ₹{lowLeak.toLocaleString('en-IN')} – ₹{highLeak.toLocaleString('en-IN')}
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] text-slate-400">You keep (80% after fee)</p>
+            <p className="mt-1 text-base font-bold text-emerald-400">
+              ₹{lowKeep.toLocaleString('en-IN')} – ₹{highKeep.toLocaleString('en-IN')}
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 function Faq() {
   return (
     <section id="faq" className="mt-12 space-y-3 print:hidden">
       <h2 className="text-xl font-bold text-slate-900">Frequently asked questions</h2>
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2">
         {FAQS.map(([q, a]) => (
           <div key={q} className="card p-4">
             <h3 className="text-sm font-bold text-slate-900">{q}</h3>
@@ -320,6 +508,9 @@ function Footer() {
           <button type="button" className="hover:underline cursor-pointer" onClick={() => jump('tool')}>
             Auditor
           </button>
+          <button type="button" className="hover:underline cursor-pointer" onClick={() => jump('pricing')}>
+            Pricing
+          </button>
           <button type="button" className="hover:underline cursor-pointer" onClick={() => jump('faq')}>
             FAQ
           </button>
@@ -329,7 +520,12 @@ function Footer() {
             </a>
           )}
           {wa && (
-            <a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" className="text-emerald-800 hover:underline">
+            <a
+              href={`https://wa.me/${wa}?text=${encodeURIComponent('[LeakGuard] Hi, I want to inquire about payout recovery.')}`}
+              target="_blank"
+              rel="noreferrer"
+              className="text-emerald-800 hover:underline"
+            >
               WhatsApp
             </a>
           )}
@@ -339,7 +535,15 @@ function Footer() {
   );
 }
 
-function Lead() {
+function Lead({
+  selectedPlan,
+  onChangePlan,
+  auditSummary,
+}: {
+  selectedPlan: PlanId;
+  onChangePlan: (plan: PlanId) => void;
+  auditSummary: AuditLeadSummary | null;
+}) {
   const [msg, setMsg] = useState('');
   const [sending, setSending] = useState(false);
   const [brand, setBrand] = useState('');
@@ -347,24 +551,38 @@ function Lead() {
   const [platforms, setPlatforms] = useState('');
   const [contact, setContact] = useState('');
 
-  const summaryText = `Free 90-Day Audit Request\nBrand: ${brand}\nMonthly orders: ${orders}\nPlatforms: ${platforms}\nContact: ${contact}`;
+  const planObj = PLANS.find(p => p.id === selectedPlan) ?? PLANS[0];
+  const auditLine =
+    auditSummary && !auditSummary.isDemo
+      ? `\nBrowser audit (${MODES[auditSummary.mode].name}): ${auditSummary.claimableInr} claimable across ${auditSummary.flagged} items (Urgent <15d: ${auditSummary.urgentInr})`
+      : '';
+  const summaryText = `[LeakGuard] Audit & Recovery Request\nPlan: ${planObj.short}\nBrand: ${brand}\nMonthly orders: ${orders}\nPlatforms: ${platforms}\nContact: ${contact}${auditLine}`;
   const whatsappNumber = (import.meta.env.VITE_WHATSAPP_NUMBER ?? '').replace(/[^\d]/g, '');
   const leadEmail = (import.meta.env.VITE_LEAD_EMAIL ?? '').trim();
+  const formspreeId = (import.meta.env.VITE_FORMSPREE_ID ?? '').trim();
   const whatsappHref = whatsappNumber
     ? `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(summaryText)}`
     : '';
+
+  const togglePlatformChip = (ch: string) => {
+    const items = platforms
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean);
+    const exists = items.some(s => s.toLowerCase() === ch.toLowerCase());
+    const next = exists ? items.filter(s => s.toLowerCase() !== ch.toLowerCase()) : [...items, ch];
+    setPlatforms(next.join(', '));
+  };
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
     const data = new FormData(form);
-    const id = import.meta.env.VITE_FORMSPREE_ID;
-    const mail = import.meta.env.VITE_LEAD_EMAIL;
 
-    if (id) {
+    if (formspreeId) {
       setSending(true);
       try {
-        const res = await fetch(`https://formspree.io/f/${id}`, {
+        const res = await fetch(`https://formspree.io/f/${formspreeId}`, {
           method: 'POST',
           body: data,
           headers: { Accept: 'application/json' },
@@ -380,9 +598,9 @@ function Lead() {
         setMsg('Could not send over Formspree. Copy the request below or message on WhatsApp.');
       }
       setSending(false);
-    } else if (mail) {
-      window.location.href = `mailto:${mail}?subject=${encodeURIComponent('Free 90-day LeakGuard audit')}&body=${encodeURIComponent(summaryText)}`;
-      setMsg('Opened your email app—click send, or copy the request text below.');
+    } else if (leadEmail) {
+      window.location.href = `mailto:${leadEmail}?subject=${encodeURIComponent(`[LeakGuard] ${planObj.short}`)}&body=${encodeURIComponent(summaryText)}`;
+      setMsg('Opened your email app—click send, or use WhatsApp / Copy request text below.');
     } else {
       try {
         await navigator.clipboard.writeText(summaryText);
@@ -404,15 +622,35 @@ function Lead() {
 
   return (
     <section id="lead" className="card mt-12 max-w-2xl p-6 print:hidden">
-      <h2 className="text-xl font-bold text-slate-900">Want us to run a free 90-day audit for you?</h2>
+      <h2 className="text-xl font-bold text-slate-900">Book your ₹0-upfront audit or weekly desk</h2>
       <p className="mt-1 text-sm text-slate-600">
-        No marketplace login required—just exported CSVs. We highlight every unclaimed Order ID within 24 hours.
+        No marketplace login required—just exported CSVs or a 15-min live screen share. We verify every claimable Order
+        ID and deliver filing-ready tickets within 24 hours.
       </p>
 
+      {auditSummary && !auditSummary.isDemo && (
+        <p className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-950">
+          Attached browser summary: <strong>{auditSummary.claimableInr}</strong> claimable across{' '}
+          <strong>{auditSummary.flagged}</strong> items (Urgent &lt;15d: {auditSummary.urgentInr}). Raw spreadsheets stay
+          strictly inside your browser.
+        </p>
+      )}
+
       <form onSubmit={submit} className="mt-4 grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-1 text-xs font-medium text-slate-700 sm:col-span-2">
+          Choose option / plan
+          <select name="Plan" value={selectedPlan} onChange={e => onChangePlan(e.target.value as PlanId)}>
+            {PLANS.map(p => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
         <input
           name="Brand name"
-          placeholder="Brand name"
+          placeholder="Brand or agency name"
           value={brand}
           onChange={e => setBrand(e.target.value)}
           required
@@ -426,38 +664,63 @@ function Lead() {
           onChange={e => setOrders(e.target.value)}
           required
         />
-        <input
-          name="Platforms used"
-          placeholder="Platforms (Amazon, Flipkart, Blinkit…)"
-          value={platforms}
-          onChange={e => setPlatforms(e.target.value)}
-          required
-        />
+
+        <div className="space-y-1.5 sm:col-span-2">
+          <input
+            name="Platforms used"
+            placeholder="Platforms (Amazon, Flipkart, Blinkit, Zepto…)"
+            value={platforms}
+            onChange={e => setPlatforms(e.target.value)}
+            className="w-full"
+            required
+          />
+          <div className="flex flex-wrap gap-1.5">
+            {['Amazon', 'Flipkart', 'Blinkit', 'Zepto', 'Instamart'].map(ch => {
+              const selected = platforms
+                .split(',')
+                .some(s => s.trim().toLowerCase() === ch.toLowerCase());
+              return (
+                <button
+                  key={ch}
+                  type="button"
+                  onClick={() => togglePlatformChip(ch)}
+                  className={`rounded-md border px-2 py-0.5 text-[11px] font-medium cursor-pointer ${
+                    selected
+                      ? 'border-emerald-700 bg-emerald-50 text-emerald-900'
+                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  {selected ? `✓ ${ch}` : `+ ${ch}`}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <input
           name="Email or WhatsApp"
           placeholder="Email or WhatsApp number"
           value={contact}
           onChange={e => setContact(e.target.value)}
+          className="sm:col-span-2"
           required
         />
 
         <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
-          <button type="submit" className="btn go" disabled={sending}>
-            {sending ? 'Sending…' : 'Request free audit'}
-          </button>
           {whatsappHref && (
-            <a href={whatsappHref} target="_blank" rel="noreferrer" className="btn">
+            <a href={whatsappHref} target="_blank" rel="noreferrer" className="btn go">
               Send on WhatsApp
             </a>
           )}
-          {leadEmail && (
-            <a
-              href={`mailto:${leadEmail}?subject=${encodeURIComponent('Free 90-day LeakGuard audit')}&body=${encodeURIComponent(summaryText)}`}
-              className="btn"
-            >
-              Email {leadEmail}
-            </a>
-          )}
+          <button type="submit" className={whatsappHref ? 'btn' : 'btn go'} disabled={sending}>
+            {sending
+              ? 'Sending…'
+              : formspreeId
+                ? 'Request audit'
+                : leadEmail
+                  ? `Email ${leadEmail}`
+                  : 'Copy request details'}
+          </button>
           <button type="button" className="btn" onClick={copyDetails}>
             Copy request text
           </button>

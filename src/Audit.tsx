@@ -5,6 +5,7 @@ import {
   F,
   MODES,
   buildClaimTemplate,
+  buildSingleTicket,
   demo,
   isLongSlot,
   missing,
@@ -18,6 +19,42 @@ import {
   type Sheet,
   type Slot,
 } from './engine';
+
+export type AuditLeadSummary = {
+  mode: Mode;
+  scanned: number;
+  flagged: number;
+  claimableInr: string;
+  urgentInr: string;
+  isDemo: boolean;
+};
+
+const PORTAL_FILING_GUIDE: Record<Mode, { title: string; steps: string[] }> = {
+  lost: {
+    title: 'How to submit Amazon SAFE-T / Flipkart SPF reimbursement claims',
+    steps: [
+      'Amazon: Seller Central → Orders → Manage SAFE-T Claims (for Easy-Ship/Self-Ship returns) or Help → FBA Inventory / Reimbursements; paste the row ticket text.',
+      'Flipkart: Seller Hub → Payments → SPF Claims (or Help Center → Returns/Payments); export CSV or file Order IDs within 120d for Lost-in-Transit (14d + unboxing photos if damaged).',
+      'Always attach order invoice + courier return handover/RTO tracking proof so claims are approved on first review.',
+    ],
+  },
+  fee: {
+    title: 'How to submit commission & weight-slab overcharge disputes',
+    steps: [
+      'Download the filtered Claim CSV above so every Order ID, Expected Fee, Actual Charged Fee, and Overcharge ₹ is itemized in one sheet.',
+      'Amazon / Flipkart: Open Seller Support → Fee / Weight & Dimension Re-measurement dispute; attach your category rate card plus packed box weight/dimension photos showing the AWB.',
+      'Do not close the ticket until support confirms both a historical credit note and a SKU master weight correction.',
+    ],
+  },
+  qc: {
+    title: 'How to dispute Blinkit / Zepto / Instamart PO vs GRN shortages',
+    steps: [
+      'Confirm PO dispatch date is past the portal GRN posting cutoff (typically 3–5 days after delivery) so in-transit stock is excluded.',
+      'Vendor Portal → Reconciliation / Debit Notes → Raise PO Dispute using each row’s Copy ticket text or batch CSV.',
+      'Attach tax invoice + warehouse/dark-store signed delivery challan (POD) or gate entry stamp for short quantities and penalty reversals.',
+    ],
+  },
+};
 import type { WorkerRequest, WorkerResponse } from './parse.worker';
 import {
   BUILTIN_PRESETS,
@@ -62,7 +99,13 @@ function triggerCsvDownload(csvText: string, fileName: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-export default function Audit({ mode }: { mode: Mode }) {
+export default function Audit({
+  mode,
+  onRequestRecovery,
+}: {
+  mode: Mode;
+  onRequestRecovery?: (summary: AuditLeadSummary) => void;
+}) {
   const def = MODES[mode];
   const [slots, setSlots] = useState<(Slot | null)[]>([null, null]);
   const [isDemo, setDemo] = useState(false);
@@ -655,12 +698,22 @@ export default function Audit({ mode }: { mode: Mode }) {
           Flagged claimable discrepancies and summary metrics will appear here after you run the audit.
         </p>
       )}
-      {result && <Results r={result} isDemo={isDemo} mode={mode} />}
+      {result && <Results r={result} isDemo={isDemo} mode={mode} onRequestRecovery={onRequestRecovery} />}
     </div>
   );
 }
 
-function Results({ r, isDemo, mode }: { r: Result; isDemo: boolean; mode: Mode }) {
+function Results({
+  r,
+  isDemo,
+  mode,
+  onRequestRecovery,
+}: {
+  r: Result;
+  isDemo: boolean;
+  mode: Mode;
+  onRequestRecovery?: (summary: AuditLeadSummary) => void;
+}) {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
   const [issueType, setIssueType] = useState('');
@@ -668,6 +721,8 @@ function Results({ r, isDemo, mode }: { r: Result; isDemo: boolean; mode: Mode }
   const [page, setPage] = useState(0);
   const [printing, setPrinting] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(false);
+  const [copiedRowKey, setCopiedRowKey] = useState('');
+  const [showGuide, setShowGuide] = useState(false);
 
   useEffect(() => {
     const done = () => setPrinting(false);
@@ -688,14 +743,18 @@ function Results({ r, isDemo, mode }: { r: Result; isDemo: boolean; mode: Mode }
       sortBy === 'amount' ? b.loss - a.loss : (a.daysLeft ?? 1e9) - (b.daysLeft ?? 1e9),
     );
 
-  const sumBy = (ok: (s: string) => boolean) =>
-    inr(r.issues.filter(x => ok(x.status)).reduce((a, x) => a + x.loss, 0));
+  const sumPaiseBy = (ok: (s: string) => boolean) =>
+    r.issues.filter(x => ok(x.status)).reduce((a, x) => a + x.loss, 0);
+  const claimableIssues = r.issues.filter(x => x.status !== 'Window expired');
+  const claimablePaise = sumPaiseBy(s => s !== 'Window expired');
+  const urgentPaise = sumPaiseBy(s => s === 'Urgent');
+  const netAfterFeePaise = claimablePaise - Math.round(claimablePaise * 0.2);
 
   const kpis = [
     [mode === 'qc' ? 'POs scanned' : 'Orders scanned', r.scanned.toLocaleString('en-IN'), 'text-slate-900'],
     ['Flagged discrepancies', r.issues.length.toLocaleString('en-IN'), 'text-slate-900'],
-    ['Claimable (excludes expired)', sumBy(s => s !== 'Window expired'), 'text-emerald-700'],
-    ['Urgent (<15 days left)', sumBy(s => s === 'Urgent'), 'text-red-700'],
+    ['Claimable (excludes expired)', inr(claimablePaise), 'text-emerald-700'],
+    ['Urgent (<15 days left)', inr(urgentPaise), 'text-red-700'],
   ];
 
   const downloadCsv = () =>
@@ -711,7 +770,29 @@ function Results({ r, isDemo, mode }: { r: Result; isDemo: boolean; mode: Mode }
     }
   };
 
+  const copySingleRow = async (rowKey: string, issue: Result['issues'][number]) => {
+    try {
+      await navigator.clipboard.writeText(buildSingleTicket(issue, mode));
+      setCopiedRowKey(rowKey);
+      setTimeout(() => setCopiedRowKey(cur => (cur === rowKey ? '' : cur)), 2000);
+    } catch {
+      setCopiedRowKey('');
+    }
+  };
+
+  const triggerRecoveryCta = () => {
+    onRequestRecovery?.({
+      mode,
+      scanned: r.scanned,
+      flagged: claimableIssues.length,
+      claimableInr: inr(claimablePaise),
+      urgentInr: inr(urgentPaise),
+      isDemo,
+    });
+  };
+
   const last = Math.max(0, Math.ceil(filtered.length / 50) - 1);
+  const portalGuide = PORTAL_FILING_GUIDE[mode];
 
   return (
     <section className="card space-y-5 p-5 tabular-nums">
@@ -735,6 +816,51 @@ function Results({ r, isDemo, mode }: { r: Result; isDemo: boolean; mode: Mode }
           {r.warnings.map(w => (
             <p key={w}>{w}</p>
           ))}
+        </div>
+      )}
+
+      {claimablePaise > 0 && (
+        <div className="flex flex-col gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 sm:flex-row sm:items-center sm:justify-between print:hidden">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm font-bold text-emerald-950">
+                {isDemo
+                  ? `Sample audit found ${inr(claimablePaise)} across ${claimableIssues.length} claimable sample ${mode === 'qc' ? 'POs' : 'orders'}`
+                  : `Found ${inr(claimablePaise)} claimable across ${claimableIssues.length} ${mode === 'qc' ? 'POs' : 'orders'}`}
+              </p>
+              {urgentPaise > 0 && (
+                <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-800">
+                  {inr(urgentPaise)} expires &lt;15d
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-emerald-900">
+              {isDemo
+                ? 'Upload your own sheets above for exact numbers — or book a Done-For-You audit (₹0 upfront · pay 20% only on credited recoveries).'
+                : `Estimated Done-For-You split: ~${inr(netAfterFeePaise)} kept by you (20% fee only on credited payouts · ₹0 upfront).`}
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <button type="button" className="btn py-1.5 text-xs" onClick={() => setShowGuide(v => !v)}>
+              {showGuide ? 'Hide filing guide' : 'How to submit claims'}
+            </button>
+            {onRequestRecovery && (
+              <button type="button" className="btn go py-1.5 text-xs" onClick={triggerRecoveryCta}>
+                {isDemo ? 'Book ₹0-upfront audit' : 'Have us recover this (₹0 upfront)'}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {showGuide && (
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700 print:hidden">
+          <p className="font-bold text-slate-900">{portalGuide.title}</p>
+          <ol className="mt-2 list-decimal space-y-1 pl-4">
+            {portalGuide.steps.map(step => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
         </div>
       )}
 
@@ -829,40 +955,53 @@ function Results({ r, isDemo, mode }: { r: Result; isDemo: boolean; mode: Mode }
                       'Elapsed',
                       'Window',
                       'Suggested reason',
+                      'Ticket',
                     ].map(h => (
-                      <th key={h} className="px-3 py-2.5 font-semibold">
+                      <th key={h} className="px-3 py-2.5 font-semibold last:print:hidden">
                         {h}
                       </th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {(printing ? filtered : filtered.slice(page * 50, page * 50 + 50)).map((x, i) => (
-                    <tr key={`${x.id}-${x.sku}-${i}`} className="border-b border-slate-100 align-top hover:bg-slate-50/70">
-                      <td className="px-3 py-2.5 font-semibold text-slate-900">{x.id}</td>
-                      <td className="px-3 py-2.5 text-slate-700">{x.sku || '—'}</td>
-                      <td className="px-3 py-2.5 text-slate-800">{x.type}</td>
-                      <td className="px-3 py-2.5">{inr(x.expected)}</td>
-                      <td className="px-3 py-2.5">{inr(x.actual)}</td>
-                      <td className="px-3 py-2.5 font-bold text-emerald-700">{inr(x.loss)}</td>
-                      <td className="px-3 py-2.5">{x.elapsed !== null ? `${x.elapsed}d` : '—'}</td>
-                      <td className="px-3 py-2.5">
-                        <span
-                          className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${
-                            x.status === 'Urgent'
-                              ? 'bg-red-100 text-red-800'
-                              : x.status === 'Claimable'
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : 'bg-amber-100 text-amber-800'
-                          }`}
-                        >
-                          {x.daysLeft !== null ? `${x.daysLeft}d · ` : ''}
-                          {x.status}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2.5 text-xs text-slate-600">{x.reason}</td>
-                    </tr>
-                  ))}
+                  {(printing ? filtered : filtered.slice(page * 50, page * 50 + 50)).map((x, i) => {
+                    const rowKey = `${x.id}-${x.sku}-${i}`;
+                    return (
+                      <tr key={rowKey} className="border-b border-slate-100 align-top hover:bg-slate-50/70">
+                        <td className="px-3 py-2.5 font-semibold text-slate-900">{x.id}</td>
+                        <td className="px-3 py-2.5 text-slate-700">{x.sku || '—'}</td>
+                        <td className="px-3 py-2.5 text-slate-800">{x.type}</td>
+                        <td className="px-3 py-2.5">{inr(x.expected)}</td>
+                        <td className="px-3 py-2.5">{inr(x.actual)}</td>
+                        <td className="px-3 py-2.5 font-bold text-emerald-700">{inr(x.loss)}</td>
+                        <td className="px-3 py-2.5">{x.elapsed !== null ? `${x.elapsed}d` : '—'}</td>
+                        <td className="px-3 py-2.5">
+                          <span
+                            className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${
+                              x.status === 'Urgent'
+                                ? 'bg-red-100 text-red-800'
+                                : x.status === 'Claimable'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {x.daysLeft !== null ? `${x.daysLeft}d · ` : ''}
+                            {x.status}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2.5 text-xs text-slate-600">{x.reason}</td>
+                        <td className="px-3 py-2.5 print:hidden">
+                          <button
+                            type="button"
+                            className="btn py-1 px-2 text-[11px] whitespace-nowrap"
+                            onClick={() => copySingleRow(rowKey, x)}
+                          >
+                            {copiedRowKey === rowKey ? 'Copied!' : 'Copy ticket'}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

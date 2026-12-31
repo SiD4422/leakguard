@@ -863,13 +863,61 @@ export function templateCsv(kind: 'rate' | 'po'): string {
   );
 }
 
-/** Build a ready-to-paste Seller Support claim summary email/ticket text. */
-export function buildClaimTemplate(issues: Issue[], mode: Mode): string {
-  const claimable = issues.filter(x => x.status !== 'Window expired');
-  const totalInr = (claimable.reduce((acc, x) => acc + x.loss, 0) / 100).toLocaleString('en-IN', {
+const fmtInr = (paise: number): string =>
+  (paise / 100).toLocaleString('en-IN', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
+
+const PORTAL_TICKET_META: Record<Mode, { label: string; route: string; proof: string }> = {
+  lost: {
+    label: 'Reimbursement / SPF Claim',
+    route: 'Amazon Seller Central → Manage SAFE-T Claims (or Seller Support) · Flipkart Seller Hub → Payments / Help → SPF Claims',
+    proof: 'Order invoice + return pickup/RTO tracking POD (plus unboxing photo/video if damaged/wrong item).',
+  },
+  fee: {
+    label: 'Fee / Weight-Slab Recalculation',
+    route: 'Amazon Seller Central → Seller Support → Fee / Cubiscan Re-measurement · Flipkart Seller Hub → Help → Commission / Shipping Dispute',
+    proof: 'Category rate card + box-on-scale weight/dimension photos showing shipping label & AWB.',
+  },
+  qc: {
+    label: 'PO vs GRN Short-Payout Dispute',
+    route: 'Blinkit / Zepto / Instamart Vendor Portal → Reconciliation / Debit Notes → Raise PO Dispute',
+    proof: 'Dispatch tax invoice + signed dark-store/warehouse POD or gate-entry receipt.',
+  },
+};
+
+/** Build a ready-to-paste Seller Support claim text for a single Order ID or PO. */
+export function buildSingleTicket(issue: Issue, mode: Mode): string {
+  const meta = PORTAL_TICKET_META[mode];
+  const windowLabel =
+    issue.daysLeft === null
+      ? 'Verify claim deadline in portal'
+      : issue.daysLeft < 0
+        ? `Window expired (${Math.abs(issue.daysLeft)}d past cutoff — check exception policy)`
+        : `${issue.daysLeft}d left in default window`;
+
+  return [
+    `Subject: ${meta.label} — ${issue.id} (${issue.sku || 'N/A'}) — ₹${fmtInr(issue.loss)}`,
+    '',
+    'Hello Seller Support / Finance Team,',
+    '',
+    `Order / PO ID: ${issue.id}`,
+    `SKU: ${issue.sku || 'N/A'}`,
+    `Issue: ${issue.type}`,
+    `Expected: ₹${fmtInr(issue.expected)} | Recorded: ₹${fmtInr(issue.actual)} | Net Claim: ₹${fmtInr(issue.loss)}`,
+    `Window Status: ${windowLabel}`,
+    `Details: ${issue.reason}`,
+    '',
+    `Attach before submitting: ${meta.proof}`,
+    `Where to submit: ${meta.route}`,
+  ].join('\n');
+}
+
+/** Build a ready-to-paste Seller Support claim summary email/ticket text. */
+export function buildClaimTemplate(issues: Issue[], mode: Mode): string {
+  const claimable = issues.filter(x => x.status !== 'Window expired');
+  const totalInr = fmtInr(claimable.reduce((acc, x) => acc + x.loss, 0));
   const topLines = claimable
     .slice(0, 15)
     .map(
